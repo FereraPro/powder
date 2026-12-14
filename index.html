@@ -150,7 +150,7 @@ body {
   </div>
 </div>
 
-<script src="powder_diag.js" data-build="278"></script><div id="turn" aria-live="polite">
+<script src="powder_diag.js" data-build="279"></script><div id="turn" aria-live="polite">
   <div>
     <div class="phone" aria-hidden="true"></div>
     <p>Turn your phone sideways to ride.</p>
@@ -164,8 +164,8 @@ body {
     'index.wasm': ['wasm_part_0.wasm', 'wasm_part_1.wasm', 'wasm_part_2.wasm'],
     'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm']
   };
-  var BUILD = '278';
-  var DESK_PCK = 165536452;    // the desktop twin pck's byte size (set by the publish script)
+  var BUILD = '279';
+  var DESK_PCK = 165538548;    // the desktop twin pck's byte size (set by the publish script)
   var DESK_PARTS = 12;   // the desktop twin pck is bigger than the phone one: its own part count
   // Phones read ETC2/ASTC textures in hardware; desktop browsers do not, and decode them on the CPU (the page hangs).
   // Desktop gets a twin pck built with S3TC/BPTC. Any doubt -> the phone pck.
@@ -176,7 +176,7 @@ body {
     }
     if (gl && gl.getExtension('WEBGL_lose_context')) gl.getExtension('WEBGL_lose_context').loseContext();
   } catch (e) {}
-  var SIZES = { 'index.pck': 54149860, 'index.wasm': 39514754 };
+  var SIZES = { 'index.pck': 54151108, 'index.wasm': 39514754 };
   if (DESK_PCK > 0 && PARTS['index.pck'][0].indexOf('pckd_') === 0) SIZES['index.pck'] = DESK_PCK;     // the counter divided the desktop download by the phone size ("365 of 135 MB")
   var TOTAL = SIZES['index.pck'] + SIZES['index.wasm'];
   var loaded = 0;
@@ -200,60 +200,128 @@ body {
 
   var realFetch = window.fetch.bind(window);
 
-  // Build 272: every part that arrived whole is kept in the browser's cache (per build), so Retry and the next
-  // visit fetch only what is missing; old builds' caches are cleared
-  var CACHE = 'powder-' + BUILD;
-  var cacheOpen = null;
-  try {
-    if (window.caches) {
-      cacheOpen = caches.open(CACHE).catch(function () { return null; });
-      caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('powder-') === 0 && k !== CACHE) caches.delete(k); }); }).catch(function () {});
-    }
-  } catch (e) { cacheOpen = null; }
+  // A07/A12: every part's SHA-256, in part order (the publish script re-sets all three lists; the engine wasm was cut once,
+  // in Build 134, and its 'index.wasm' size below is hand-set: pub279.sh stops if it no longer matches). A part that did
+  // not change between builds is never downloaded again, and a damaged one (even a 200, even from the cache) is refused.
+  var WASM_SHA = ['2e450ee711b29eddabcd5c00ba2813c3c6a2d9217a23d554cc11132e375226c9', '258ceed6b218ad9bdb10ee46c33dc48ae41d951d466a3558d62bbd31a8e29691', 'e33beeecdb0d85c2111a7a3af43d5512b65eb692774d2ec4a35f34194aedf049'];
+  var PCK_SHA = ['bc2e3dc75729f19cefab7b203e3428d290536ac74e43d2aea98da5009759d2a8', '9fd0a4ad1b5cbf1aa88d7d9471fad7205770495e6c2f58635ecebcd8a3d47228', '892c450f8c0f1aff3a9a36b32c56f4d5b563259c81403cf5bf7e8b6c02e28d0e', '746af26c6ebf688138e621a74ad442f1da1bdcc0c4ef4c922b98b06fc66130d6'];
+  var PCKD_SHA = ['3729f6f1acd4b05b5b3bb8542e62e794e3f5a1fada712aa03b7c88c19f576c09', '0b08e6c68e8983dc7c3f50c148cff3bab15aa785558c9c43d96502076dc35d33', '8808ee395d35bcc0d66c0f8aad07307dc020ad4c70625474e5f1bb6581992397', 'f082e6971c9b35b99362d011b83178c8f44453930e3f323e44bbe588e633ea29', '42b2591b59dd4f2336f9049b6d8587bad4eaddade459e3bda4391fadf4d00da8', '0daf279c273a10544d0d05527ad7177712d78fcb038261a739ab94a6c54e623c', '9b0a784d51b3c470e465118c8854075a5b11e73e4d7f63dc539d2b1719014a1f', '5e51e279ecfb1cb3481f86c4223dce0e09cedc096d1539df9440aaaa527c0a6d', '683f4aab899f396f9105139cb74d4f23d960276b54e345300f86117874e682b5', 'bf708a97a158e16880c2c1cd0807821b422373e62a7db102d9dc8fcb01f05ec2', '6eb327fff4f2af8d0779ed605a018559cf60c6d10f1c97a95874c26e1e14686f', '5145f826e1702de76ea0ec80ccbc4560dadcc9877dc1a949a5e4bb99247c4ada'];
+  var SHA = { 'wasm_part_': WASM_SHA, 'pck_part_': PCK_SHA, 'pckd_part_': PCKD_SHA };
+  var PART = 14000000;     // the publish script cuts with split -b 14000000: every part is this long but the last
+  var STALL_MS = 20000;    // no byte for this long: the download is given up (and tried once more)
+  var subtle = window.crypto && window.crypto.subtle;
+  function nul() { return null; }
 
-  function getPart(url) {
-    got[url] = 0;
-    var c0 = cacheOpen || Promise.resolve(null);
-    return c0.then(function (c) {
-      return (c ? c.match(url).catch(function () { return null; }) : Promise.resolve(null)).then(function (hit) {
-        if (hit) return hit.blob().then(function (b) { got[url] = b.size; show(); return b; });
-        return netPart(url).then(function (b) {
-          if (c) c.put(url, new Response(b)).catch(function () {});      // a full disk just means no cache
+  // One cache for all builds, keyed by digest. The last complete install stays until this one has all checked out;
+  // then whatever it does not use goes (and the old per-build caches).
+  var CACHE = 'powder-parts';
+  var cacheOpen = Promise.resolve(null);
+  try { if (window.caches) cacheOpen = caches.open(CACHE).catch(nul); } catch (e) {}
+  var keep = [];
+  var assembled = {};
+  function tidy() {
+    cacheOpen.then(function (c) {
+      if (!c) return;
+      c.keys().then(function (reqs) {
+        reqs.forEach(function (q) { if (keep.indexOf(q.url.split('/').pop()) < 0) c.delete(q).catch(nul); });
+      }).catch(nul);
+      caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('powder-') === 0 && k !== CACHE) caches.delete(k).catch(nul); }); }).catch(nul);
+    }).catch(nul);
+  }
+
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (x) { return (x + 256).toString(16).slice(1); }).join('');
+  }
+  var hashQ = Promise.resolve();
+  function sha(b) {     // one part at a time: a 14 MB copy in turn, not the whole download at once in a phone's memory
+    var p = hashQ.then(function () { return b.arrayBuffer(); }).then(function (ab) { return subtle.digest('SHA-256', ab); }).then(hex);
+    hashQ = p.catch(nul);
+    return p;
+  }
+  function good(b, want) {
+    if (!b || b.size !== want.size) return Promise.resolve(false);
+    if (!want.sha || !subtle) return Promise.resolve(true);      // no digest to hand: the length has to do
+    return sha(b).then(function (h) { return h === want.sha; }, function () { return true; });
+  }
+
+  function getPart(u, i, total) {
+    var want = { size: Math.min(PART, total - i * PART), sha: (SHA[u.replace(/\d+\.wasm$/, '')] || [])[i] };
+    var key = u + (want.sha ? '?h=' + want.sha : '?v=' + BUILD);
+    keep.push(key);
+    got[u] = 0;
+    return cacheOpen.then(function (c) {
+      return (c ? c.match(key).then(function (r) { return r ? r.blob() : null; }) : Promise.resolve(null)).catch(nul).then(function (b) {
+        return b && good(b, want).then(function (ok) {
+          if (ok) return b;
+          c.delete(key).catch(nul);      // damaged in the cache: out, and downloaded again
+          return null;
+        });
+      }).then(function (b) {
+        if (b) { got[u] = b.size; show(); return b; }
+        // one more try past the browser's own cache, which may hold the same broken bytes
+        return fetchGood(u, key, want, false).catch(function () { return fetchGood(u, key, want, true); }).then(function (b) {
+          if (c) c.put(key, new Response(b)).catch(nul);      // a full disk just means no cache
           return b;
         });
       });
-    }, function () { return netPart(url); });
+    });
   }
 
-  function netPart(url) {
-    return realFetch(url).then(function (r) {
-      if (!r.ok) throw new Error('Could not download ' + url + ' (' + r.status + ')');
-      if (!r.body || !r.body.getReader) {
-        return r.blob().then(function (b) { got[url] = b.size; show(); return b; });
-      }
-      var reader = r.body.getReader();
-      var chunks = [];
-      function pump() {
-        return reader.read().then(function (res) {
-          if (res.done) return new Blob(chunks);
-          chunks.push(res.value);
-          got[url] += res.value.byteLength;
-          show();
-          return pump();
-        });
-      }
-      return pump();
+  function fetchGood(u, key, want, reload) {
+    got[u] = 0;
+    show();
+    return netPart(u, key, reload).then(function (b) {
+      return good(b, want).then(function (ok) {
+        if (!ok) throw new Error(u + ' arrived damaged');
+        return b;
+      });
     });
+  }
+
+  function netPart(u, key, reload) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = 0;
+    return new Promise(function (resolve, reject) {
+      function arm() {
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (ctl) ctl.abort(); reject(new Error(u + ' stalled')); }, STALL_MS);
+      }
+      arm();
+      var opt = {};
+      if (ctl) opt.signal = ctl.signal;
+      if (reload) opt.cache = 'reload';
+      realFetch(key, opt).then(function (r) {
+        if (!r.ok) throw new Error('Could not download ' + u + ' (' + r.status + ')');
+        if (!r.body || !r.body.getReader) {
+          return r.blob().then(function (b) { got[u] = b.size; show(); return b; });
+        }
+        var reader = r.body.getReader();
+        var chunks = [];
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) return new Blob(chunks);
+            arm();
+            chunks.push(res.value);
+            got[u] += res.value.byteLength;
+            show();
+            return pump();
+          });
+        }
+        return pump();
+      }).then(resolve, reject);
+    }).then(function (b) { clearTimeout(timer); return b; }, function (e) { clearTimeout(timer); throw e; });
   }
 
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var name = url.split('?')[0].split('#')[0].split('/').pop();
     if (PARTS[name]) {
-      return Promise.all(PARTS[name].map(function (u) { return getPart(u + '?v=' + BUILD); })).catch(function (e) {
+      return Promise.all(PARTS[name].map(function (u, i) { return getPart(u, i, SIZES[name]); })).catch(function (e) {
         window.__powderFail('The download stopped (' + (e && e.message ? e.message : e) + '). Check the connection and tap Retry.');
         throw e;
       }).then(function (blobs) {
+        assembled[name] = true;
+        if (Object.keys(PARTS).every(function (k) { return assembled[k]; })) tidy();
         var type = name.slice(-5) === '.wasm' ? 'application/wasm' : 'application/octet-stream';
         var whole = new Blob(blobs, { type: type });
         return new Response(whole, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(whole.size) } });
@@ -261,6 +329,15 @@ body {
     }
     return realFetch(input, init);
   };
+
+  // A10: the engine (index.js) hands a touchcancel to the game as an ordinary lift. Note which touches the OS took,
+  // before the engine's own canvas listener runs, so the game can drop them instead of popping a jump
+  // (touch_controls.gd asks __powderTouchTake on every lift).
+  var cancelled = {};
+  function eachTouch(e, f) { for (var i = 0; i < e.changedTouches.length; i++) f(e.changedTouches[i].identifier | 0); }     // | 0: the engine stores ids as i32
+  document.addEventListener('touchcancel', function (e) { eachTouch(e, function (id) { cancelled[id] = 1; }); }, true);
+  document.addEventListener('touchstart', function (e) { eachTouch(e, function (id) { delete cancelled[id]; }); }, true);     // ids get reused: a new touch is not a cancelled one
+  window.__powderTouchTake = function (id) { id = id | 0; var c = !!cancelled[id]; delete cancelled[id]; return c; };
 
   var ios = /iPhone|iPod/.test(navigator.userAgent);
   if (ios && !navigator.standalone) document.getElementById('hint').hidden = false;
@@ -295,7 +372,7 @@ body {
     ensureCrossOriginIsolationHeaders: false,
     executable: 'index',
     experimentalVK: false,
-    fileSizes: { 'index.pck': 54149860, 'index.wasm': 39514754 },
+    fileSizes: { 'index.pck': 54151108, 'index.wasm': 39514754 },
     focusCanvas: true,
     gdextensionLibs: []
   };
@@ -316,15 +393,22 @@ body {
   var pending = '';
   window.__powderSaveData = '';
   try { window.__powderSaveData = localStorage.getItem(SAVE_KEY) || ''; } catch (e) {}
+  // Build 279 (audit A08): every save carries "rev"; the newer copy wins, the older never overwrites it
+  function saveRev(json) {
+    try { return +(JSON.parse(json).rev) || 0; } catch (e) { return -1; }
+  }
+  // returns false when this browser could not keep the save (and no cloud copy does): the game shows a notice
   window.__powderSave = function (json) {
     window.__powderSaveData = json;
-    try { localStorage.setItem(SAVE_KEY, json); } catch (e) {}
-    if (!cloudDoc) return;
+    var kept = true;
+    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { kept = false; }
+    if (!cloudDoc) return kept;
     pending = json;
     clearTimeout(cloudTimer);
     cloudTimer = setTimeout(function () {
       cloudDoc.set({ json: pending, at: Date.now() }).catch(function () {});
     }, 1200);
+    return true;
   };
   function withTimeout(p, ms) {
     return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]);
@@ -485,7 +569,7 @@ body {
         cloudDoc = db.doc('data/users/' + id + '/powder');
         return cloudDoc.get().then(function (snap) {
           var d = snap.exists ? snap.data() : null;
-          if (d && typeof d.json === 'string' && d.json) {
+          if (d && typeof d.json === 'string' && d.json && saveRev(d.json) >= saveRev(window.__powderSaveData)) {
             window.__powderSaveData = d.json;
             try { localStorage.setItem(SAVE_KEY, d.json); } catch (e) {}
           } else if (window.__powderSaveData) {
