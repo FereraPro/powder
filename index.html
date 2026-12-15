@@ -150,7 +150,7 @@ body {
   </div>
 </div>
 
-<script src="powder_diag.js" data-build="286"></script><div id="turn" aria-live="polite">
+<script src="powder_diag.js" data-build="287"></script><div id="turn" aria-live="polite">
   <div>
     <div class="phone" aria-hidden="true"></div>
     <p>Turn your phone sideways to ride.</p>
@@ -164,8 +164,8 @@ body {
     'index.wasm': ['wasm_part_0.wasm', 'wasm_part_1.wasm', 'wasm_part_2.wasm'],
     'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm']
   };
-  var BUILD = '286';
-  var DESK_PCK = 163830244;    // the desktop twin pck's byte size (set by the publish script)
+  var BUILD = '287';
+  var DESK_PCK = 164058940;    // the desktop twin pck's byte size (set by the publish script)
   var DESK_PARTS = 12;   // the desktop twin pck is bigger than the phone one: its own part count
   // Phones read ETC2/ASTC textures in hardware; desktop browsers do not, and decode them on the CPU (the page hangs).
   // Desktop gets a twin pck built with S3TC/BPTC. Any doubt -> the phone pck.
@@ -176,7 +176,7 @@ body {
     }
     if (gl && gl.getExtension('WEBGL_lose_context')) gl.getExtension('WEBGL_lose_context').loseContext();
   } catch (e) {}
-  var SIZES = { 'index.pck': 53907380, 'index.wasm': 39514754 };
+  var SIZES = { 'index.pck': 54137740, 'index.wasm': 39514754 };
   if (DESK_PCK > 0 && PARTS['index.pck'][0].indexOf('pckd_') === 0) SIZES['index.pck'] = DESK_PCK;     // the counter divided the desktop download by the phone size ("365 of 135 MB")
   var TOTAL = SIZES['index.pck'] + SIZES['index.wasm'];
   var loaded = 0;
@@ -204,8 +204,8 @@ body {
   // in Build 134, and its 'index.wasm' size below is hand-set: pub279.sh stops if it no longer matches). A part that did
   // not change between builds is never downloaded again, and a damaged one (even a 200, even from the cache) is refused.
   var WASM_SHA = ['2e450ee711b29eddabcd5c00ba2813c3c6a2d9217a23d554cc11132e375226c9', '258ceed6b218ad9bdb10ee46c33dc48ae41d951d466a3558d62bbd31a8e29691', 'e33beeecdb0d85c2111a7a3af43d5512b65eb692774d2ec4a35f34194aedf049'];
-  var PCK_SHA = ['37c37af239a3a331b625366b9b99bed1c861ea4d102d6792073ac26a8a81bb53', '9c905117b92fcf9656d468536cf51e84c85523466c7d4eb9785d8c29173da8d5', 'eeb9f2965d76ebe245133567f6a4fb6f05f4ae2f25283878d192bca6aa6e0b11', 'df6e4f08e38a3e73da80df491e210e2053ff68dafce59708f71a83631a443c1c'];
-  var PCKD_SHA = ['737507c717f46b0e494f8ad68fc7df94cc199747a06f9571320b501aec32d1bb', '91c4a1be12ff8708e9a85a3a975b9cf746e1e135030caf7f853ce9bb9975d0f2', '374b1f28da2ae70ff1d4deca5572d11365dfe1c5869e8d58b2556c8c674bef66', '04b1296742b498bd644d44ddd1c3aaa6de8340023eb7f7e6c059ff64ff6d850b', 'e0bd251f4ede0213b0ef631d1c41f02f35b619e2d2cdb7eca92aba01a7131e64', 'ec931770b779bcf50e3ce38e67789d83b5313afe493cb6e40e12253cb1078952', '4579a5550c15917722799edefa0e222dd68ddd432ce273fa297270bd17e8692e', '99e9d96eed3851afb601988250e7122e668b1f13794ef3e3c7be0e8800d2ea35', '7b252bdb57ed50a215b0829141940a98d53973fa596d6008657d06c3129bbe62', '1fcd9be5d2aae7a141e4fb1dcbce01036b885a2d517ab82169f69ddebb4c02b6', '40c03f2537b3c14f402de0c31bf4cc1d6016ce5c699b13076d1e0ce8c540dab7', '1d6ee9fdab8feb0666ffd68d155e23cdb148c5f0b8790def5e5d23170a2a7667'];
+  var PCK_SHA = ['ca76026885f7a782f4c4f2114c2b9bfb92433f903a3cf10c91b40ce0513a3672', '21785f5ef32bb2b42c7b2449d4f960be6abc794f5f0a3af19b9d454175b267ae', '655413da31241744f2e7883d0e498934eb430dc9f92ae9d39142aedd273fb85e', 'fcb01872bf263598d4af0d459801d26f537a67a987d20b806f6c5f8a1272e352'];
+  var PCKD_SHA = ['b67b47dfa6527bd1d0c4eeb54d87e862c28ea9e5b685813b8df42f066b2a8d4c', '6752d2057d586d176dc447c1ddfb85729d932d56aea941e459e80a7f12743ccb', '600edc60e2662458f1ede7680ca27afbb30e92981b3827384515f1b400af3b08', 'e4cbf37c660d1db1ea6eb554d212d4712322c2e097b3e929d4d19bd70fba075d', 'fc9a84ceb77f3050411bed90ab2c53a5b2717f4e140452aa747460eec08869ad', 'da82f46ed0ece146e578699c66fb67359cfffb4d621a3020261ad97304ed459c', '025f574aeb605d676e473f433573d153f6c15cfb20b40ddaee2be5fa2eb41173', '7209c97a56e635237eb2e06284a6491f1ffea37ca8548d0179a4952e180a0081', 'aa6b83b54db9f4f7bfdc7893f49e801bc843e531fdd1e209d69afcf8aab90032', '277e08b2bd088b2e226cd15e79503afc6f916a2e0fde8f7b3b384ab8badb726f', 'ac1f7db66c08d3b94db6dcf69bb4f3570676fa6dc2f5623a4f18170d89ef22bd', 'd60dcb0740093a33e63d5c784f2046fa173b0ede2cc6cde8dc3a2cf099821e99'];
   var SHA = { 'wasm_part_': WASM_SHA, 'pck_part_': PCK_SHA, 'pckd_part_': PCKD_SHA };
   var PART = 14000000;     // the publish script cuts with split -b 14000000: every part is this long but the last
   var STALL_MS = 20000;    // no byte for this long: the download is given up (and tried once more)
@@ -372,7 +372,7 @@ body {
     ensureCrossOriginIsolationHeaders: false,
     executable: 'index',
     experimentalVK: false,
-    fileSizes: { 'index.pck': 53907380, 'index.wasm': 39514754 },
+    fileSizes: { 'index.pck': 54137740, 'index.wasm': 39514754 },
     focusCanvas: true,
     gdextensionLibs: []
   };
