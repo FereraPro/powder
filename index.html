@@ -150,7 +150,7 @@ body {
   </div>
 </div>
 
-<script src="powder_diag.js" data-build="297"></script><div id="turn" aria-live="polite">
+<script src="powder_diag.js" data-build="298"></script><div id="turn" aria-live="polite">
   <div>
     <div class="phone" aria-hidden="true"></div>
     <p>Turn your phone sideways to ride.</p>
@@ -164,7 +164,7 @@ body {
     'index.wasm': ['wasm_part_0.wasm', 'wasm_part_1.wasm', 'wasm_part_2.wasm'],
     'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm']
   };
-  var BUILD = '297';
+  var BUILD = '298';
   var DESK_PCK = 164063740;    // the desktop twin pck's byte size (set by the publish script)
   var DESK_PARTS = 12;   // the desktop twin pck is bigger than the phone one: its own part count
   // Phones read ETC2/ASTC textures in hardware; desktop browsers do not, and decode them on the CPU (the page hangs).
@@ -181,7 +181,7 @@ body {
   // Dec 2026 web updates: the pck parts above are a BASE pck that rarely changes (it stays in the players' cache);
   // each build adds a small update pack (the publish script sets these): its new and changed files and how to put the
   // new pck together from the two (pck_delta.py). null: the parts are the whole pck.
-  var UPD = {'pck_part_': {'u': 'pck_upd.wasm', 'size': 928984, 'sha': '47d911e4ca69730b44ab194787da04efeb2c0dc9bebc57309209ff68c6b1e680', 'b': 'd82dd810d694d4c97d2e57c2ff1f5c658b1b0f8f8dbcee9e'}, 'pckd_part_': {'u': 'pckd_upd.wasm', 'size': 875735, 'sha': '82b6cd83dac854e2cacc4df3cc6dc465a2bcf8fbf952dbdc1c996e3b6dcb5fc2', 'b': 'c01a796c87ebbe8633e5c43acb4cd5019f82fe9439696646c8977dfff4bc231ddf01d02fa772353a0d7e139244329990354bf2392da8eb9b3512e368633fca7ba6f6c2f726d5605f'}};
+  var UPD = {'pck_part_': {'u': 'pck_upd.wasm', 'size': 932723, 'sha': 'dd507779fc0c8761937082565a8add91bc2ec8d345ee1ba06f8e4c24cc761387', 'b': 'd82dd810d694d4c97d2e57c2ff1f5c658b1b0f8f8dbcee9e'}, 'pckd_part_': {'u': 'pckd_upd.wasm', 'size': 879475, 'sha': '813e138730a9d0a37156e7d767a7ed20a98a251dc858c01c1da5779f1d4f4fa3', 'b': 'c01a796c87ebbe8633e5c43acb4cd5019f82fe9439696646c8977dfff4bc231ddf01d02fa772353a0d7e139244329990354bf2392da8eb9b3512e368633fca7ba6f6c2f726d5605f'}};
   var upd = UPD[PARTS['index.pck'][0].replace(/\d+\.wasm$/, '')];
   var TOTAL = SIZES['index.pck'] + SIZES['index.wasm'] + (upd ? upd.size : 0);
   var loaded = 0;
