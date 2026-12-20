@@ -150,7 +150,7 @@ body {
   </div>
 </div>
 
-<script src="powder_diag.js" data-build="306"></script><div id="turn" aria-live="polite">
+<script src="powder_diag.js" data-build="307"></script><div id="turn" aria-live="polite">
   <div>
     <div class="phone" aria-hidden="true"></div>
     <p>Turn your phone sideways to ride.</p>
@@ -162,11 +162,11 @@ body {
   // The page host caps file size, so the engine and game data ship in parts.
   var PARTS = {
     'index.wasm': ['wasm_part_0.wasm', 'wasm_part_1.wasm', 'wasm_part_2.wasm'],
-    'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm']
+    'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm', 'pck_part_4.wasm']
   };
-  var BUILD = '306';
-  var DESK_PCK = 164063740;    // the desktop twin pck's byte size (set by the publish script)
-  var DESK_PARTS = 12;   // the desktop twin pck is bigger than the phone one: its own part count
+  var BUILD = '307';
+  var DESK_PCK = 151852876;    // the desktop twin pck's byte size (set by the publish script)
+  var DESK_PARTS = 11;   // the desktop twin pck is bigger than the phone one: its own part count
   // Phones read ETC2/ASTC textures in hardware; desktop browsers do not, and decode them on the CPU (the page hangs).
   // Desktop gets a twin pck built with S3TC/BPTC. Any doubt -> the phone pck.
   try {
@@ -176,12 +176,12 @@ body {
     }
     if (gl && gl.getExtension('WEBGL_lose_context')) gl.getExtension('WEBGL_lose_context').loseContext();
   } catch (e) {}
-  var SIZES = { 'index.pck': 54140876, 'index.wasm': 39514754 };
+  var SIZES = { 'index.pck': 58923564, 'index.wasm': 39514754 };
   if (DESK_PCK > 0 && PARTS['index.pck'][0].indexOf('pckd_') === 0) SIZES['index.pck'] = DESK_PCK;     // the counter divided the desktop download by the phone size ("365 of 135 MB")
   // Dec 2026 web updates: the pck parts above are a BASE pck that rarely changes (it stays in the players' cache);
   // each build adds a small update pack (the publish script sets these): its new and changed files and how to put the
   // new pck together from the two (pck_delta.py). null: the parts are the whole pck.
-  var UPD = {'pck_part_': {'u': 'pck_upd.wasm', 'size': 9447885, 'sha': '3b493fd8e41279084f7d461f42fb1cd346a118d8583647b673be4b08672c699d', 'b': 'd82dd810d694d4c97d2e57c2ff1f5c658b1b0f8f8dbcee9e'}, 'pckd_part_': {'u': 'pckd_upd.wasm', 'size': 6046765, 'sha': '34526face6e224c1983a41b75b45faa53ddacb48af990f0198ac106e783d8de3', 'b': 'c01a796c87ebbe8633e5c43acb4cd5019f82fe9439696646c8977dfff4bc231ddf01d02fa772353a0d7e139244329990354bf2392da8eb9b3512e368633fca7ba6f6c2f726d5605f'}};
+  var UPD = {'pck_part_': null, 'pckd_part_': null};
   var upd = UPD[PARTS['index.pck'][0].replace(/\d+\.wasm$/, '')];
   var TOTAL = SIZES['index.pck'] + SIZES['index.wasm'] + (upd ? upd.size : 0);
   var loaded = 0;
@@ -209,8 +209,8 @@ body {
   // in Build 134, and its 'index.wasm' size below is hand-set: pub279.sh stops if it no longer matches). A part that did
   // not change between builds is never downloaded again, and a damaged one (even a 200, even from the cache) is refused.
   var WASM_SHA = ['2e450ee711b29eddabcd5c00ba2813c3c6a2d9217a23d554cc11132e375226c9', '258ceed6b218ad9bdb10ee46c33dc48ae41d951d466a3558d62bbd31a8e29691', 'e33beeecdb0d85c2111a7a3af43d5512b65eb692774d2ec4a35f34194aedf049'];
-  var PCK_SHA = ['d82dd810d694ef4fe9f728075685df2be9a6516024321c54fed28ff9d7fc8910', 'd4c97d2e57c29c30eecb1aff7bc671910589ff7e294405d49c40f7060763df8d', 'ff1f5c658b1bfef83d1573a823410e4b86c08c6bdeb3bca3d770802c362264df', '0f8f8dbcee9e2d35232d31b7e43a0caedf0e59a5b5f69fec18e7f6b9aef76b02'];
-  var PCKD_SHA = ['c01a796c87ebf6a45729e6a1b19357975f3a8e02fbef77db1089636404c2cd4b', 'be8633e5c43ae97684d6d01018f69f8b421616fb6839d623ea81f1c46973faf2', 'cb4cd5019f823c4305bbdb531019113bf0bd883084e70e55baabb02e0127be27', 'fe94396966468a4a6da53eb2f9356fcf68665ee340e4bfb2ccca8c4553618c29', 'c8977dfff4bcb4f83bb29afc03bfd6b38b57936dd5fb506c487db09ef71e4645', '231ddf01d02f360122a2c5145a4d59f9d3227e64766085769338ac173d1808a2', 'a772353a0d7eb536dd1f7f89feaeb175e61a6a9cdc3f5bfcc7d26c464b9399a6', '139244329990687b107c120a32a2fadbe1c2bf8076229bdb87d151715be767a4', '354bf2392da87b73d5e93651ce7ee9edd7996c1a7e0644cbf91e1116392e25e6', 'eb9b3512e3686e70269ed4f44839236a125e41027ba56abab2b3a7159c4903ec', '633fca7ba6f6f5495721655e1c7b6e4b2096c9d613acd598b4620903198cc1e4', 'c2f726d5605f07cdbc13b3019a3747d784b55db74abceaba10b8273c337f03bd'];
+  var PCK_SHA = ['d5830780153a06ff300a994d8d39ef8f02cc75d0c05f31a5a3bacb460fa96f31', 'd338bbc8825412d309fa3cac4cb78ff22c112be1f8f2527a85cf89977e4e59b3', '522a953ffef9d5e7d0f3c9f17e626ef907f743ccd8f92c095831b5688fc76cb1', 'f18049571a1855fd22525f0951272c312288e2fc9626a443ec35eeece164a865', 'cbe69e27b9ba606c3a5d89945e42f5c33725c562fb81f6d14f1dfdcea84b817c'];
+  var PCKD_SHA = ['1b511b6f2939a457021622f541a6330ec892ff66a45467ecefe21d80cdd04eec', '5b7d38438c56b935c3f05973a05f70f6271e9fa5ba8d245038c6f84fc4bbce1f', '7fd3672f17249eac6dfb0e861f36782a2f30ba10b1f3ae3a0598cb031e6a5540', 'cd7bedba153e709b4ee1eb96ec2dd5226dc1110d4cec6a0778f3bc23cd6d1fc9', 'c3b01af55c921c67516f76a41ab003f8ff407941f34cfd954ac96271247a0c8b', '1e400383f9688e024877bc328ea54f6efeefbc08927b613d25f8998873befd2c', 'fdfe65e6443ed5ebf415433d8a8eeff768be84afc8ce3d493c4fcc1bf06beb37', 'a8a9445f0cf45e6732835cf788bf174cc5b1925539a8502d168fcbe8564f7105', 'b196869370643cedd89b2ebe3d05abaae00c1c1443e67b5d89ce1f2f8299a2ae', '727573656ce97df858ccbfba200181bd41743872313bdf68cc2cc68a68d98af8', '6904d3b6a5db278b9e8fb186571ac047d984810ba4ddaf92b3dc5241c9de9efc'];
   var SHA = { 'wasm_part_': WASM_SHA, 'pck_part_': PCK_SHA, 'pckd_part_': PCKD_SHA };
   var PART = 14000000;     // the publish script cuts with split -b 14000000: every part is this long but the last
   var STALL_MS = 20000;    // no byte on ANY part for this long: the download is given up (and tried again)
