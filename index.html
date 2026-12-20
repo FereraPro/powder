@@ -213,7 +213,11 @@ body {
   var PCKD_SHA = ['c01a796c87ebf6a45729e6a1b19357975f3a8e02fbef77db1089636404c2cd4b', 'be8633e5c43ae97684d6d01018f69f8b421616fb6839d623ea81f1c46973faf2', 'cb4cd5019f823c4305bbdb531019113bf0bd883084e70e55baabb02e0127be27', 'fe94396966468a4a6da53eb2f9356fcf68665ee340e4bfb2ccca8c4553618c29', 'c8977dfff4bcb4f83bb29afc03bfd6b38b57936dd5fb506c487db09ef71e4645', '231ddf01d02f360122a2c5145a4d59f9d3227e64766085769338ac173d1808a2', 'a772353a0d7eb536dd1f7f89feaeb175e61a6a9cdc3f5bfcc7d26c464b9399a6', '139244329990687b107c120a32a2fadbe1c2bf8076229bdb87d151715be767a4', '354bf2392da87b73d5e93651ce7ee9edd7996c1a7e0644cbf91e1116392e25e6', 'eb9b3512e3686e70269ed4f44839236a125e41027ba56abab2b3a7159c4903ec', '633fca7ba6f6f5495721655e1c7b6e4b2096c9d613acd598b4620903198cc1e4', 'c2f726d5605f07cdbc13b3019a3747d784b55db74abceaba10b8273c337f03bd'];
   var SHA = { 'wasm_part_': WASM_SHA, 'pck_part_': PCK_SHA, 'pckd_part_': PCKD_SHA };
   var PART = 14000000;     // the publish script cuts with split -b 14000000: every part is this long but the last
-  var STALL_MS = 20000;    // no byte for this long: the download is given up (and tried once more)
+  var STALL_MS = 20000;    // no byte on ANY part for this long: the download is given up (and tried again)
+  var lastByte = Date.now();     // Build 307: the browser feeds the parts mostly one after another, so a part that waits its
+  // turn gets no byte for far longer than this while the others arrive. Its own timer then gave it up and fetched it
+  // again (measured on Build 306: the last 3 parts were always downloaded twice at 3 MB/s, and on a slower line the
+  // second try timed out too: "The download stopped" at about 86%). Only a line that is silent on every part is stalled.
   var subtle = window.crypto && window.crypto.subtle;
   function nul() { return null; }
 
@@ -267,7 +271,8 @@ body {
       }).then(function (b) {
         if (b) { got[u] = b.size; show(); return b; }
         // one more try past the browser's own cache, which may hold the same broken bytes
-        return fetchGood(u, key, want, false).catch(function () { return fetchGood(u, key, want, true); }).then(function (b) {
+        return fetchGood(u, key, want, false).catch(function () { lastByte = Date.now(); return fetchGood(u, key, want, true); })
+            .catch(function () { lastByte = Date.now(); return fetchGood(u, key, want, true); }).then(function (b) {
           if (c) c.put(key, new Response(b)).catch(nul);      // a full disk just means no cache
           return b;
         });
@@ -292,7 +297,10 @@ body {
     return new Promise(function (resolve, reject) {
       function arm() {
         clearTimeout(timer);
-        timer = setTimeout(function () { if (ctl) ctl.abort(); reject(new Error(u + ' stalled')); }, STALL_MS);
+        timer = setTimeout(function () {
+          if (Date.now() - lastByte < STALL_MS) { arm(); return; }
+          if (ctl) ctl.abort(); reject(new Error(u + ' stalled'));
+        }, STALL_MS);
       }
       arm();
       var opt = {};
@@ -308,6 +316,7 @@ body {
         function pump() {
           return reader.read().then(function (res) {
             if (res.done) return new Blob(chunks);
+            lastByte = Date.now();
             arm();
             chunks.push(res.value);
             got[u] += res.value.byteLength;
