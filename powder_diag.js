@@ -65,3 +65,92 @@
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
 })();
+// Sound readout: only with ?sound=1. Shows what this phone's audio really does; changes nothing until a button is pressed.
+(function () {
+  if (!/[?&]sound=1/.test(location.search)) return;
+  var build = (document.currentScript && document.currentScript.getAttribute('data-build')) || '?';
+  var ctxs = [], errs = [], taps = 0, loop = null, conn = AudioNode.prototype.connect;
+  function note(m) { errs.push(String(m).slice(0, 90)); if (errs.length > 4) errs.shift(); }
+  AudioNode.prototype.connect = function (d) {
+    try {
+      if (d && d === this.context.destination && !this.__own) {
+        var c = this.context, r = ctxs.filter(function (x) { return x.c === c; })[0];
+        if (!r) {
+          r = { c: c, an: c.createAnalyser(), peak: 0, t: 0, moving: false, seen: [c.state] };
+          r.an.fftSize = 2048; ctxs.push(r);
+          c.addEventListener('statechange', function () { r.seen.push(c.state); if (r.seen.length > 6) r.seen.shift(); });
+        }
+        conn.call(this, r.an);
+      }
+    } catch (e) { note('tap: ' + e.message); }
+    return conn.apply(this, arguments);
+  };
+  if (window.AudioWorklet) {
+    var add = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = function (u) {
+      return add.apply(this, arguments).then(function (v) { note('module ok'); return v; }, function (e) { note('module FAILED ' + u + ' ' + e.message); throw e; });
+    };
+  }
+  document.addEventListener('touchend', function () { taps++; }, true);
+  document.addEventListener('mouseup', function () { taps++; }, true);
+  function beep(c, who) {
+    try {
+      if (c.state !== 'running') c.resume().catch(function (e) { note(who + ' resume: ' + e.message); });
+      var o = c.createOscillator(), g = c.createGain();
+      g.__own = true; g.gain.value = 0.3; o.frequency.value = 660;
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.7);
+      setTimeout(function () { note(who + ' beep: ' + c.state); }, 400);
+    } catch (e) { note(who + ' beep: ' + e.message); }
+  }
+  function wav() {
+    var n = 8000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    function s(p, t) { for (var i = 0; i < t.length; i++) b[p + i] = t.charCodeAt(i); }
+    s(0, 'RIFF'); v.setUint32(4, 36 + n, true); s(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); s(36, 'data'); v.setUint32(40, n, true);
+    b.fill(128, 44); return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+  }
+  function saved() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var s = localStorage.getItem(localStorage.key(i)) || '';
+        if (s.indexOf('sound_on') < 0) continue;
+        return 'saved: ' + ['sound_on', 'sound_volume', 'music_on', 'music_volume'].map(function (k) {
+          var m = s.match(new RegExp(k + '[^a-z0-9.]+(true|false|[0-9.]+)')); return k.replace('_volume', ' vol').replace('_on', '') + '=' + (m ? m[1].slice(0, 4) : '?'); }).join(' ');
+      }
+    } catch (e) { return 'saved: ' + e.message; }
+    return 'saved: nothing yet';
+  }
+  function ui() {
+    var p = document.createElement('div'), txt = document.createElement('div'), row = document.createElement('div'), t0 = Date.now(), fresh = null;
+    p.style.cssText = 'position:fixed;left:env(safe-area-inset-left);top:0;z-index:2147483646;width:min(430px,60vw);padding:6px 10px;background:rgba(0,0,0,.8);color:#fff;font:12px/1.35 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none';
+    row.style.cssText = 'pointer-events:auto;display:flex;gap:8px;margin-top:6px';
+    [['BEEP 1', function () { ctxs.length ? beep(ctxs[0].c, '1') : note('1: game has no audio yet'); }],
+     ['BEEP 2', function () { try { fresh = fresh || new (window.AudioContext || window.webkitAudioContext)(); beep(fresh, '2'); } catch (e) { note('2: ' + e.message); } }],
+     ['BEEP 3', function () {
+       if (!loop) { loop = new Audio(wav()); loop.loop = true; loop.setAttribute('playsinline', ''); }
+       loop.play().then(function () { note('3 loop playing'); }, function (e) { note('3 loop: ' + e.message); });
+       ctxs.length ? beep(ctxs[0].c, '3') : note('3: game has no audio yet');
+     }]].forEach(function (b) {
+      var e = document.createElement('button'); e.textContent = b[0];
+      e.style.cssText = 'flex:1;min-height:44px;border:0;border-radius:8px;background:#fff;color:#000;font:700 14px system-ui;touch-action:manipulation';
+      e.addEventListener('click', b[1]); row.appendChild(e);
+    });
+    p.appendChild(txt); p.appendChild(row); document.body.appendChild(p);
+    setInterval(function () {
+      var L = [], mode = ['fullscreen', 'standalone', 'minimal-ui', 'browser'].filter(function (m) { return matchMedia('(display-mode: ' + m + ')').matches; })[0];
+      L.push('SOUND CHECK build ' + build + '  ' + location.host.split('.')[0] + location.pathname + '  ' + Math.round((Date.now() - t0) / 1000) + 's');
+      L.push('opened: ' + mode + (navigator.standalone ? ' icon' : '') + '  taps ' + taps + '  session ' + (navigator.audioSession ? navigator.audioSession.type + '/' + navigator.audioSession.state : 'none'));
+      L.push(saved()); L.push('contexts ' + ctxs.length);
+      ctxs.forEach(function (r) {
+        var b = new Float32Array(2048), s = 0, i; r.an.getFloatTimeDomainData(b);
+        for (i = 0; i < b.length; i++) s += b[i] * b[i];
+        s = Math.sqrt(s / b.length); r.peak = Math.max(r.peak, s); r.moving = r.c.currentTime > r.t; r.t = r.c.currentTime;
+        L.push(' ' + r.c.state.toUpperCase() + ' clock ' + (r.moving ? 'MOVING' : 'STOPPED') + ' ' + r.t.toFixed(1) + '  ' + r.c.sampleRate + 'Hz');
+        L.push(' level ' + s.toFixed(4) + '  peak ' + r.peak.toFixed(4) + '  [' + r.seen.join('>') + ']');
+      });
+      L.push(errs.join('\n')); L.push(navigator.userAgent.replace(/^Mozilla\/5.0 /, '').slice(0, 150));
+      txt.textContent = L.join('\n');
+    }, 500);
+  }
+  if (document.body) ui(); else document.addEventListener('DOMContentLoaded', ui);
+})();

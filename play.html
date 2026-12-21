@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Powder">
+<meta name="theme-color" content="#0a1430">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-144.png">
+<title>Powder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+:root {
+  --night: #070f24;
+  --glacier: #eaf4ff;
+  --mist: rgba(234, 244, 255, 0.62);
+  --ice: #7fd0ff;
+  --ember: #ff5b1f;
+  --track: rgba(255, 255, 255, 0.2);
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; height: 100dvh; margin: 0; }
+body {
+  background: var(--night);
+  color: var(--glacier);
+  font-family: var(--display);
+  overflow: hidden;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  outline: none;
+}
+#loader {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0 max(16px, 4.5vw) max(18px, 4.5vh);
+  padding-left: max(16px, 4.5vw, env(safe-area-inset-left));
+  padding-right: max(16px, 4.5vw, env(safe-area-inset-right));
+  background:
+    linear-gradient(180deg, rgba(7, 15, 36, 0.5) 0%, rgba(7, 15, 36, 0) 20%, rgba(7, 15, 36, 0) 45%, rgba(7, 15, 36, 0.95) 100%),
+    url("loader.jpg") center / cover no-repeat,
+    linear-gradient(180deg, #13245a 0%, var(--night) 70%);
+}
+.mark {
+  position: absolute;
+  top: max(20px, 5vh);
+  left: max(16px, 4.5vw, env(safe-area-inset-left));
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: 0.45em;
+}
+.card { display: grid; gap: 6px; width: 100%; }
+.brand {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(3.2rem, 11vh, 7rem);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+}
+.tag {
+  margin: 0 0 clamp(14px, 5vh, 40px);
+  font-weight: 500;
+  font-size: 1.05rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+.status {
+  margin: 0;
+  font-weight: 500;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+.status.error { color: var(--ember); }
+.row { display: flex; align-items: center; gap: 28px; }
+.bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.bar > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--ice);
+  border-radius: inherit;
+  transition: width 0.25s linear;
+}
+.pct { min-width: 3em; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+#turn {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-items: center;
+  padding-inline: 16px;
+  text-align: center;
+  background: var(--night);
+  z-index: 5;
+}
+#turn p { margin: 0; max-width: 18rem; font-size: 1.2rem; line-height: 1.4; }
+#turn .phone {
+  width: 44px; height: 76px; margin: 0 auto 18px;
+  border: 3px solid var(--glacier); border-radius: 10px;
+  animation: tilt 2.4s ease-in-out infinite;
+}
+@keyframes tilt { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { #turn .phone { animation: none; transform: rotate(-90deg); } .bar > i { transition: none; } }
+@media (orientation: portrait) and (max-width: 820px) { #turn { display: grid; } }
+[hidden] { display: none !important; }
+.hint { margin: 6px 0 0; font-size: 0.95rem; letter-spacing: 0.12em; color: var(--mist); }
+.hint b { color: var(--ice); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<canvas id="canvas" tabindex="0">Your browser can't run this game.</canvas>
+
+<div id="loader">
+  <p class="mark">POWDER.</p>
+  <div class="card">
+    <h1 class="brand">POWDER</h1>
+    <p class="tag">Steep lines, deep snow, real tricks.</p>
+    <p class="status" id="status">Loading the mountain…</p>
+    <div class="row">
+      <div class="bar" role="progressbar" aria-label="Loading the mountain" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="fill"></i></div>
+      <span class="pct" id="pct" aria-hidden="true">0%</span>
+    </div>
+    <p class="hint" id="hint" hidden>Full screen: tap <b>Share</b> then <b>Add to Home Screen</b>, and open Powder from there.</p>
+  </div>
+</div>
+
+<script src="powder_diag.js?v=313a" data-build="312"></script><div id="turn" aria-live="polite">
+  <div>
+    <div class="phone" aria-hidden="true"></div>
+    <p>Turn your phone sideways to ride.</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PARTS = {
+    'index.wasm': ['wasm_part_0.wasm', 'wasm_part_1.wasm', 'wasm_part_2.wasm'],
+    'index.pck': ['pck_part_0.wasm', 'pck_part_1.wasm', 'pck_part_2.wasm', 'pck_part_3.wasm']
+  };
+  var BUILD = '312';
+  var DESK_PCK = 151920836;    // the desktop twin pck's byte size (set by the publish script)
+  var DESK_PARTS = 11;
+  try {
+    var gl = document.createElement('canvas').getContext('webgl2');
+    if (gl && !gl.getExtension('WEBGL_compressed_texture_etc') && !gl.getExtension('WEBGL_compressed_texture_astc') && gl.getExtension('WEBGL_compressed_texture_s3tc') && !/[?&]phonepck/.test(location.search)) {
+      PARTS['index.pck'] = Array.apply(null, Array(DESK_PARTS)).map(function (_, i) { return 'pckd_part_' + i + '.wasm'; });
+    }
+    if (gl && gl.getExtension('WEBGL_lose_context')) gl.getExtension('WEBGL_lose_context').loseContext();
+  } catch (e) {}
+  var SIZES = { 'index.pck': 54884084, 'index.wasm': 39514754 };
+  if (DESK_PCK > 0 && PARTS['index.pck'][0].indexOf('pckd_') === 0) SIZES['index.pck'] = DESK_PCK;     // the counter divided the desktop download by the phone size ("365 of 135 MB")
+  var UPD = {'pck_part_': {'u': 'pck_upd.wasm', 'size': 691658, 'sha': '388b7def89d3a07860b4b4cdf8bdafa9d8f77139e4cf5716d8e73d7e4df50ab7', 'b': '2af3f75fb13d0fbd68c811f68990834fb934ded0dee9bf15'}, 'pckd_part_': {'u': 'pckd_upd.wasm', 'size': 691522, 'sha': 'c63a8d3e2b88afbc50ae867dcffdd84765d4a0909cc947fe0edc941bb844fcd5', 'b': '52818d515624c82b30964948204cc61002b7a9559797f763988159fd819ab0e703e8ef485034ccc63adcc844451337cb32b463aeabc640aa0752fcaf6370a9a51394'}};
+  var upd = UPD[PARTS['index.pck'][0].replace(/\d+\.wasm$/, '')];
+  var TOTAL = SIZES['index.pck'] + SIZES['index.wasm'] + (upd ? upd.size : 0);
+  var loaded = 0;
+  var got = {};
+  var fill = document.getElementById('fill');
+  var bar = fill.parentNode;
+  var status = document.getElementById('status');
+
+  var failed = false;
+  function show() {
+    if (failed) return;
+    loaded = 0;
+    for (var k in got) loaded += got[k];
+    loaded = Math.min(loaded, TOTAL);
+    var pct = Math.min(99, Math.floor(loaded / TOTAL * 100));
+    fill.style.width = pct + '%';
+    bar.setAttribute('aria-valuenow', String(pct));
+    document.getElementById('pct').textContent = pct + '%';
+    status.textContent = 'Loading the mountain… ' + Math.round(loaded / 1e6) + ' of ' + Math.round(TOTAL / 1e6) + ' MB';
+  }
+
+  var realFetch = window.fetch.bind(window);
+
+  var WASM_SHA = ['2e450ee711b29eddabcd5c00ba2813c3c6a2d9217a23d554cc11132e375226c9', '258ceed6b218ad9bdb10ee46c33dc48ae41d951d466a3558d62bbd31a8e29691', 'e33beeecdb0d85c2111a7a3af43d5512b65eb692774d2ec4a35f34194aedf049'];
+  var PCK_SHA = ['2af3f75fb13d348910d2eee0e2557ec092ab5d53a77bac93847f87c6ac617b28', '0fbd68c811f6dada1c75fcbb6924fe9d0d62e71565d6462362c432be4aac0799', '8990834fb9341e3dcfd41dbee3053af6761fa00199e7b7e4d3795ef330f80e52', 'ded0dee9bf154cb99cb1d6cd079a1ffe1c5f323d8e0eb1faf88c6a34602c6d68'];
+  var PCKD_SHA = ['52818d515624d6f17789c11eba3b38fabda019b9a4df6211d5efb907bc593a65', 'c82b30964948a1e0fdec4024fb260775577e9d776e8d272a4c6b10d3fbfbf788', '204cc61002b7635f2a91483e24c3aa1494015f055f8c148d50a09e4e232f312d', 'a9559797f763955525a4453fb86ccb1d0a625032b85775942b8ee8e716e19123', '988159fd819a03a1bbac416a63429f6e888d05af04dfc5e8aaec22f1033d43b2', 'b0e703e8ef4878637e3fbf5ff8a1b5b729d38aa3f37957af8e43bfc12219f3d8', '5034ccc63adc8ebb6684011d4018a7060df590712b0e13f4b71ce4adbe5049ff', 'c844451337cb54e97d87f15636d19180f2ec826b511901ae5c437037cd23a6e4', '32b463aeabc6b3cbb79920110f5c636e4ab658a0817a34782331040bc652fcfe', '40aa0752fcaf51dddcd69e9d9ca0c586b1d9321fd391ad42c3c28777d877aecc', '6370a9a513948ae6f8120cc0050822a6e3df39b090ad62cce3b27f02b390835b'];
+  var SHA = { 'wasm_part_': WASM_SHA, 'pck_part_': PCK_SHA, 'pckd_part_': PCKD_SHA };
+  var PART = 14000000;
+  var STALL_MS = 20000;
+  var lastByte = Date.now();
+  var subtle = window.crypto && window.crypto.subtle;
+  function nul() { return null; }
+
+  var CACHE = 'powder-parts';
+  var cacheOpen = Promise.resolve(null);
+  try { if (window.caches) cacheOpen = caches.open(CACHE).catch(nul); } catch (e) {}
+  var keep = [];
+  var assembled = {};
+  function tidy() {
+    cacheOpen.then(function (c) {
+      if (!c) return;
+      c.keys().then(function (reqs) {
+        reqs.forEach(function (q) { if (keep.indexOf(q.url.split('/').pop()) < 0) c.delete(q).catch(nul); });
+      }).catch(nul);
+      caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf('powder-') === 0 && k !== CACHE) caches.delete(k).catch(nul); }); }).catch(nul);
+    }).catch(nul);
+  }
+
+  function hex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (x) { return (x + 256).toString(16).slice(1); }).join('');
+  }
+  var hashQ = Promise.resolve();
+  function sha(b) {     // one part at a time: a 14 MB copy in turn, not the whole download at once in a phone's memory
+    var p = hashQ.then(function () { return b.arrayBuffer(); }).then(function (ab) { return subtle.digest('SHA-256', ab); }).then(hex);
+    hashQ = p.catch(nul);
+    return p;
+  }
+  function good(b, want) {
+    if (!b || b.size !== want.size) return Promise.resolve(false);
+    if (!want.sha || !subtle) return Promise.resolve(true);
+    return sha(b).then(function (h) { return h === want.sha; }, function () { return true; });
+  }
+
+  function getPart(u, i, total) {
+    return getBlob(u, { size: Math.min(PART, total - i * PART), sha: (SHA[u.replace(/\d+\.wasm$/, '')] || [])[i] });
+  }
+
+  function getBlob(u, want) {
+    var key = u + (want.sha ? '?h=' + want.sha : '?v=' + BUILD);
+    keep.push(key);
+    got[u] = 0;
+    return cacheOpen.then(function (c) {
+      return (c ? c.match(key).then(function (r) { return r ? r.blob() : null; }) : Promise.resolve(null)).catch(nul).then(function (b) {
+        return b && good(b, want).then(function (ok) {
+          if (ok) return b;
+          c.delete(key).catch(nul);
+          return null;
+        });
+      }).then(function (b) {
+        if (b) { got[u] = b.size; show(); return b; }
+        return fetchGood(u, key, want, false).catch(function () { lastByte = Date.now(); return fetchGood(u, key, want, true); })
+            .catch(function () { lastByte = Date.now(); return fetchGood(u, key, want, true); }).then(function (b) {
+          if (c) c.put(key, new Response(b)).catch(nul);
+          return b;
+        });
+      });
+    });
+  }
+
+  function fetchGood(u, key, want, reload) {
+    got[u] = 0;
+    show();
+    return netPart(u, key, reload).then(function (b) {
+      return good(b, want).then(function (ok) {
+        if (!ok) throw new Error(u + ' arrived damaged');
+        return b;
+      });
+    });
+  }
+
+  function netPart(u, key, reload) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = 0;
+    return new Promise(function (resolve, reject) {
+      function arm() {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          if (Date.now() - lastByte < STALL_MS) { arm(); return; }
+          if (ctl) ctl.abort(); reject(new Error(u + ' stalled'));
+        }, STALL_MS);
+      }
+      arm();
+      var opt = {};
+      if (ctl) opt.signal = ctl.signal;
+      if (reload) opt.cache = 'reload';
+      realFetch(key, opt).then(function (r) {
+        if (!r.ok) throw new Error('Could not download ' + u + ' (' + r.status + ')');
+        if (!r.body || !r.body.getReader) {
+          return r.blob().then(function (b) { got[u] = b.size; show(); return b; });
+        }
+        var reader = r.body.getReader();
+        var chunks = [];
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) return new Blob(chunks);
+            lastByte = Date.now();
+            arm();
+            chunks.push(res.value);
+            got[u] += res.value.byteLength;
+            show();
+            return pump();
+          });
+        }
+        return pump();
+      }).then(resolve, reject);
+    }).then(function (b) { clearTimeout(timer); return b; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function updFor() {
+    if (!upd) return null;
+    var pf = PARTS['index.pck'][0].replace(/\d+\.wasm$/, '');
+    var b = (SHA[pf] || []).map(function (x) { return x.slice(0, 12); }).join('');
+    return upd.b === b ? upd : null;
+  }
+
+  function rebuild(base, up, type) {
+    return up.slice(0, 8).arrayBuffer().then(function (ab) {
+      var v = new DataView(ab);
+      if (v.getUint32(0, false) !== 0x50575550) throw new Error('update pack is not one');
+      var n = v.getUint32(4, true);
+      return up.slice(8, 8 + n).text().then(function (t) {
+        var h = JSON.parse(t), own = up.slice(8 + n), out = [];
+        h.segs.forEach(function (sg) { out.push((sg[0] ? own : base).slice(sg[1], sg[1] + sg[2])); });
+        var whole = new Blob(out, { type: type });
+        if (whole.size !== h.size) throw new Error('update pack does not fit this base');
+        return whole;
+      });
+    });
+  }
+
+  window.fetch = function (input, init) {
+    var url = typeof input === 'string' ? input : (input && input.url) || '';
+    var name = url.split('?')[0].split('#')[0].split('/').pop();
+    if (PARTS[name]) {
+      var u = name === 'index.pck' ? updFor() : null;
+      var jobs = PARTS[name].map(function (p, i) { return getPart(p, i, SIZES[name]); });
+      if (u) jobs.push(getBlob(u.u, { size: u.size, sha: u.sha }));
+      var type = name.slice(-5) === '.wasm' ? 'application/wasm' : 'application/octet-stream';
+      return Promise.all(jobs).then(function (blobs) {
+        if (!u) return new Blob(blobs, { type: type });
+        var up = blobs.pop();
+        return rebuild(new Blob(blobs), up, type);
+      }).catch(function (e) {
+        window.__powderFail('The download stopped (' + (e && e.message ? e.message : e) + '). Check the connection and tap Retry.');
+        throw e;
+      }).then(function (whole) {
+        assembled[name] = true;
+        if (Object.keys(PARTS).every(function (k) { return assembled[k]; })) tidy();
+        return new Response(whole, { status: 200, headers: { 'Content-Type': type, 'Content-Length': String(whole.size) } });
+      });
+    }
+    return realFetch(input, init);
+  };
+
+  var cancelled = {};
+  function eachTouch(e, f) { for (var i = 0; i < e.changedTouches.length; i++) f(e.changedTouches[i].identifier | 0); }
+  document.addEventListener('touchcancel', function (e) { eachTouch(e, function (id) { cancelled[id] = 1; }); }, true);
+  document.addEventListener('touchstart', function (e) { eachTouch(e, function (id) { delete cancelled[id]; }); }, true);
+  window.__powderTouchTake = function (id) { id = id | 0; var c = !!cancelled[id]; delete cancelled[id]; return c; };
+
+  var ios = /iPhone|iPod/.test(navigator.userAgent);
+  if (ios && !navigator.standalone) document.getElementById('hint').hidden = false;
+
+  window.__powderFail = function (msg) {
+    failed = true;
+    status.textContent = msg;
+    status.classList.add('error');
+    if (!document.getElementById('retry')) {
+      var b = document.createElement('button');
+      b.id = 'retry';
+      b.textContent = 'Retry';
+      b.style.cssText = 'margin-top:14px;padding:12px 34px;font:600 16px sans-serif;border:0;border-radius:24px;background:#bfe6ff;color:#0b1a2e';
+      b.onclick = function () { location.reload(); };
+      status.parentNode.appendChild(b);
+    }
+  };
+  window.__powderReady = function () {
+    fill.style.width = '100%';
+    document.getElementById('pct').textContent = '100%';
+    document.getElementById('loader').hidden = true;
+  };
+})();
+</script>
+<script src="gl_patch.js?v=230"></script>
+<script src="index.js?v=230"></script>
+<script>
+(function () {
+  var config = {
+    args: [],
+    canvasResizePolicy: 2,
+    ensureCrossOriginIsolationHeaders: false,
+    executable: 'index',
+    experimentalVK: false,
+    fileSizes: { 'index.pck': 54140876, 'index.wasm': 39514754 },
+    focusCanvas: true,
+    gdextensionLibs: []
+  };
+  if (typeof Engine === 'undefined') {
+    window.__powderFail('The game engine did not load. Reload the page to try again.');
+    return;
+  }
+  var missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) {
+    window.__powderFail('This browser is missing: ' + missing.join(', ') + '. Try Safari or Chrome.');
+    return;
+  }
+  var SAVE_KEY = 'powder_save_v1';
+  window.__powderSaveData = '';
+  try { window.__powderSaveData = localStorage.getItem(SAVE_KEY) || ''; } catch (e) {}
+  function saveRev(json) {
+    try { return +(JSON.parse(json).rev) || 0; } catch (e) { return -1; }
+  }
+  window.__powderSave = function (json) {
+    window.__powderSaveData = json;
+    var kept = true;
+    try { localStorage.setItem(SAVE_KEY, json); } catch (e) { kept = false; }
+    return kept;
+  };
+  window.__powderBoards = {};
+  window.__powderBoardPost = function () {};
+  window.__powderBoardFetch = function (tag) { window.__powderBoards[tag] = JSON.stringify({ offline: true }); };
+  function offerFile(name, blob) {
+    var old = document.getElementById('powder-save');
+    if (old) old.remove();
+    var btn = document.createElement('button');
+    btn.id = 'powder-save';
+    btn.textContent = 'TAP TO SAVE ' + (blob.type.indexOf('video') === 0 ? 'CLIP' : 'PICTURE');
+    btn.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;padding:16px 28px;border:0;border-radius:14px;background:#ffd23f;color:#111;font:700 20px sans-serif;box-shadow:0 4px 18px #0008';
+    var done = function () { clearTimeout(timer); btn.remove(); };
+    var timer = setTimeout(done, 60000);
+    btn.onclick = function () { done(); deliverFile(name, blob); };
+    document.body.appendChild(btn);
+  }
+  function deliverFile(name, blob) {
+    var download = function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    };
+    var file = new File([blob], name, { type: blob.type || '' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(function (e) { if (!e || e.name !== 'AbortError') download(); });
+    } else {
+      download();
+    }
+  }
+  var recording = null;
+  function releaseCapture(session) {
+    if (session.stream) session.stream.getTracks().forEach(function (track) { track.stop(); });
+    if (recording === session) recording = null;
+  }
+  window.__powderRecStart = function () {
+    if (recording) return false;
+    var cv = document.getElementById('canvas');
+    if (!cv || !cv.captureStream || typeof MediaRecorder === 'undefined') return false;
+    var types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    var recType = '';
+    for (var i = 0; i < types.length; i++) {
+      if (MediaRecorder.isTypeSupported(types[i])) { recType = types[i]; break; }
+    }
+    var session = { stream: null, recorder: null, chunks: [], base: '' };
+    try {
+      session.stream = cv.captureStream(30);
+      var r = new MediaRecorder(session.stream, recType ? { mimeType: recType, videoBitsPerSecond: 6000000 } : undefined);
+      session.recorder = r;
+      r.ondataavailable = function (e) { if (e.data && e.data.size) session.chunks.push(e.data); };
+      r.onstop = function () {
+        releaseCapture(session);
+        if (!session.base || !session.chunks.length) return;
+        var mime = r.mimeType || recType || session.chunks[0].type;
+        var ext = mime.indexOf('mp4') >= 0 ? '.mp4' : '.webm';
+        offerFile(session.base + ext, new Blob(session.chunks, { type: mime }));
+      };
+      r.onerror = function () { releaseCapture(session); };
+      r.start(250);
+      recording = session;
+    } catch (e) { releaseCapture(session); return false; }
+    return true;
+  };
+  window.__powderRecStop = function (base) {
+    if (!recording) return false;
+    var session = recording;
+    recording = null;
+    session.base = base;
+    try { session.recorder.stop(); }
+    catch (e) { releaseCapture(session); return false; }
+    return true;
+  };
+  window.__powderSavePng = function (b64, name) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    offerFile(name, new Blob([bytes], { type: 'image/png' }));
+  };
+  document.getElementById('status').textContent = 'Loading your progress…';
+  var fsRefused = false;
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function goFull() {
+    if (fsRefused || window.__noFull || isFull()) return;
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req) { fsRefused = true; return; }
+    try {
+      var p = req.call(el, { navigationUI: 'hide' });
+      var lock = function () {
+        if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
+      };
+      if (p && p.then) p.then(lock, function () { fsRefused = true; }); else lock();
+    } catch (e) { fsRefused = true; }
+  }
+  document.addEventListener('touchend', goFull, true);
+  document.addEventListener('click', goFull, true);
+  var audioCtxs = [];
+  ['AudioContext', 'webkitAudioContext'].forEach(function (k) {
+    var C = window[k];
+    if (!C) return;
+    var W = function (a) { var c = new C(a); audioCtxs.push(c); return c; };
+    W.prototype = C.prototype;
+    window[k] = W;
+  });
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  function unlockAudio() {
+    audioCtxs.forEach(function (c) { if (c.state !== 'running') c.resume().catch(function () {}); });
+  }
+  ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
+  var engine = new Engine(config);
+  Promise.resolve().then(function () {
+    return engine.startGame({});
+  }).then(function () {
+    window.__powderReady();
+  }, function (err) {
+    window.__powderFail('The game could not start: ' + (err && err.message ? err.message : err) + '. Reload the page to try again.');
+  });
+})();
+</script>
+</body>
+</html>
