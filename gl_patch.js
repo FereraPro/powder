@@ -26,3 +26,20 @@
 		return checkStatus.call(this, target);
 	};
 })();
+
+// Build 313: for every material the engine first links a program with every light type and lightmaps switched on,
+// then the one it really draws with. The first kind is never drawn here (the game has no lightmaps) and took
+// 2-3 s each to link: opening the locker for the first time froze for 16 s. A source with lightmaps left on is that
+// kind: it is linked with those parts off, like the ones that are drawn.
+(function () {
+	var P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
+	var OFF = ['DISABLE_LIGHTMAP', 'DISABLE_LIGHT_OMNI', 'DISABLE_LIGHT_SPOT', 'DISABLE_LIGHT_AREA', 'DISABLE_REFLECTION_PROBE', 'DISABLE_FOG'];
+	P.shaderSource = function (shader, src) {
+		if (src.indexOf('#define BASE_PASS') >= 0 && src.indexOf('#define DISABLE_LIGHTMAP') < 0 && src.indexOf('#ifndef DISABLE_LIGHTMAP') >= 0) {
+			var at = src.indexOf('\n') + 1, add = '';
+			for (var i = 0; i < OFF.length; i++) if (src.indexOf('#define ' + OFF[i] + '\n') < 0) add += '#define ' + OFF[i] + '\n';
+			src = src.slice(0, at) + add + src.slice(at);
+		}
+		shaderSource.call(this, shader, src);
+	};
+})();
