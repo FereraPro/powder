@@ -659,8 +659,20 @@ body {
     W.prototype = C.prototype;
     window[k] = W;
   });
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  function audioMode(m) { try { if (navigator.audioSession) navigator.audioSession.type = m; } catch (e) {} }
+  audioMode('playback');
+  // Away from the page: stop the sound and leave the phone's media player.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      audioCtxs.forEach(function (c) { if (c.state !== 'closed') c.suspend().catch(function () {}); });
+      audioMode('ambient');
+    } else {
+      audioMode('playback');
+      audioCtxs.forEach(function (c) { if (c.state !== 'closed') c.resume().catch(function () {}); });
+    }
+  });
   function unlockAudio() {
+    if (document.hidden) return;
     audioCtxs.forEach(function (c) { if (c.state !== 'running') c.resume().catch(function () {}); });
   }
   ['touchend', 'pointerup', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, true); });
