@@ -30,12 +30,42 @@
 // Build 313: for every material the engine first links a program with every light type and lightmaps switched on,
 // then the one it really draws with. The first kind is never drawn here (the game has no lightmaps) and took
 // 2-3 s each to link: opening the locker for the first time froze for 16 s. A source with lightmaps left on is that
-// kind: it is linked with those parts off, like the ones that are drawn.
+// kind.
+// Build 314: that is four programs of every five (plain, instanced, and both again for shadows, which the web does
+// not draw): 172 made and none drawn in a counted ride. They get an empty shader. Should one ever be drawn with,
+// it is noted, and from the next visit on they are linked for real again (lightmaps and lights off, as in 313).
 (function () {
 	var P = WebGL2RenderingContext.prototype, shaderSource = P.shaderSource;
+	var KEY = 'powderAllShaders', full = false;
+	try { full = localStorage.getItem(KEY) === '1'; } catch (e) {}
+	var EMPTY = '#version 300 es\nprecision mediump float;\nvoid main() {}\n';
+	var empty = new WeakSet(), hollow = new WeakSet(), told = false;
+	var attachShader = P.attachShader, useProgram = P.useProgram;
+	P.attachShader = function (program, shader) {
+		if (empty.has(shader)) hollow.add(program);
+		attachShader.call(this, program, shader);
+	};
+	var bad = false;      // the program in use is an empty one
+	P.useProgram = function (program) { bad = !!program && hollow.has(program); useProgram.call(this, program); };
+	['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach(function (name) {
+		var draw = P[name];
+		P[name] = function (a, b, c, d, e) {
+			if (bad && !told) {
+				told = true;
+				try { localStorage.setItem(KEY, '1'); } catch (x) {}
+				console.warn('GLPATCH an unused program was drawn with');
+			}
+			draw.call(this, a, b, c, d, e);
+		};
+	});
 	var OFF = ['DISABLE_LIGHTMAP', 'DISABLE_LIGHT_OMNI', 'DISABLE_LIGHT_SPOT', 'DISABLE_LIGHT_AREA', 'DISABLE_REFLECTION_PROBE', 'DISABLE_FOG'];
 	P.shaderSource = function (shader, src) {
 		if (src.indexOf('#define BASE_PASS') >= 0 && src.indexOf('#define DISABLE_LIGHTMAP') < 0 && src.indexOf('#ifndef DISABLE_LIGHTMAP') >= 0) {
+			if (!full) {
+				empty.add(shader);
+				shaderSource.call(this, shader, EMPTY);
+				return;
+			}
 			var at = src.indexOf('\n') + 1, add = '';
 			for (var i = 0; i < OFF.length; i++) if (src.indexOf('#define ' + OFF[i] + '\n') < 0) add += '#define ' + OFF[i] + '\n';
 			src = src.slice(0, at) + add + src.slice(at);
